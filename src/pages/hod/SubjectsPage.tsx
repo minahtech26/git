@@ -62,12 +62,11 @@ export default function SubjectsPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editingSemester, setEditingSemester] = useState<Semester | null | undefined>(undefined)
-  const [editingSubject, setEditingSubject] = useState<Subject | null | undefined>(undefined)
+  const [editingSubject, setEditingSubject] = useState<Subject | { semesterId: string } | null | undefined>(undefined)
   const [deleteSubject, setDeleteSubject] = useState<SubjectRow | null>(null)
   const [busy, setBusy] = useState('')
   const [semesterPage, setSemesterPage] = useState(0)
-  const [subjectPage, setSubjectPage] = useState(0)
-  const [semesterFilter, setSemesterFilter] = useState('')
+  const [subjectPages, setSubjectPages] = useState<Record<string, number>>({})
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -91,19 +90,29 @@ export default function SubjectsPage() {
   }, [department.id, reloadKey])
 
   const yearNames = useMemo(() => new Map(years.map((year) => [year.id, year.name])), [years])
+  const yearsById = useMemo(() => new Map(years.map((year) => [year.id, year])), [years])
   const semesterNames = useMemo(() => new Map(semesters.map((semester) => [semester.id, semester.name])), [semesters])
   const semestersById = useMemo(() => new Map(semesters.map((semester) => [semester.id, semester])), [semesters])
-  const subjectRows: SubjectRow[] = subjects
-    .filter((subject) => !semesterFilter || subject.semester_id === semesterFilter)
-    .map((subject) => {
-      const semester = semestersById.get(subject.semester_id)
-      return {
-        ...subject,
-        semester_name: semesterNames.get(subject.semester_id) ?? 'Unavailable',
-        academic_year: yearNames.get(semester?.academic_year_id ?? '') ?? 'Unavailable',
-        study_year_label: studyYearLabel(subject.study_year),
-      }
-    })
+  const subjectRows: SubjectRow[] = subjects.map((subject) => {
+    const semester = semestersById.get(subject.semester_id)
+    return {
+      ...subject,
+      semester_name: semesterNames.get(subject.semester_id) ?? 'Unavailable',
+      academic_year: yearNames.get(semester?.academic_year_id ?? '') ?? 'Unavailable',
+      study_year_label: studyYearLabel(subject.study_year),
+    }
+  })
+  const subjectsBySemester = useMemo(() => {
+    const grouped = new Map<string, SubjectRow[]>()
+    for (const semester of semesters) grouped.set(semester.id, [])
+    for (const subject of subjectRows) grouped.get(subject.semester_id)?.push(subject)
+    return grouped
+  }, [semesters, subjectRows])
+  const sortedSemesters = [...semesters].sort((a, b) => {
+    const yearDifference = (yearsById.get(b.academic_year_id)?.starts_on ?? '')
+      .localeCompare(yearsById.get(a.academic_year_id)?.starts_on ?? '')
+    return yearDifference || a.number - b.number || a.name.localeCompare(b.name)
+  })
 
   const semesterColumns = useMemo(() => [
     semesterColumn.accessor('name', {
@@ -225,29 +234,46 @@ export default function SubjectsPage() {
           emptyMessage="No semesters yet. Add the department’s first term after academic years are configured."
         />
       </article>
-      <article className="admin-card directory-card academic-section">
-        <div className="directory-toolbar">
-          <div className="directory-title"><h2>Subjects</h2><span>{subjectRows.length} subjects</span></div>
-          <div className="directory-filters">
-            <select className="filter-select" value={semesterFilter} onChange={(event) => { setSemesterFilter(event.target.value); setSubjectPage(0) }} aria-label="Filter subjects by semester">
-              <option value="">All semesters</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {yearNames.get(semester.academic_year_id) ?? ''}</option>)}
-            </select>
-            <button type="button" className="button-secondary button-small" onClick={() => setEditingSubject(null)} disabled={!semesters.some((semester) => semester.is_active)}><CirclePlus size={14} /> Add subject</button>
-          </div>
-        </div>
-        <DataTable
-          columns={subjectColumns}
-          data={subjectRows.slice(subjectPage * pageSize, subjectPage * pageSize + pageSize)}
-          pageIndex={subjectPage}
-          pageSize={pageSize}
-          totalCount={subjectRows.length}
-          onPageChange={setSubjectPage}
-          loading={loading}
-          emptyMessage={semesters.some((semester) => semester.is_active)
-            ? 'No subjects match this semester. Add a subject to start building the curriculum.'
-            : 'Add an active semester before adding subjects.'}
-        />
-      </article>
+      <div className="semester-subject-groups">
+        {sortedSemesters.map((semester) => {
+          const semesterSubjects = subjectsBySemester.get(semester.id) ?? []
+          const page = subjectPages[semester.id] ?? 0
+          const academicYear = yearsById.get(semester.academic_year_id)
+          return <article className="admin-card directory-card academic-section semester-subject-section" key={semester.id}>
+            <div className="directory-toolbar semester-subject-toolbar">
+              <div className="directory-title">
+                <div>
+                  <h2>Semester {semester.number} · {semester.name}</h2>
+                  <p>{academicYear?.name ?? 'Academic year unavailable'} · {semester.starts_on} – {semester.ends_on}</p>
+                </div>
+                <span>{semesterSubjects.length} subjects</span>
+                <span className={`status-tag ${semester.is_active ? 'status-enabled' : 'status-disabled'}`}>{semester.is_active ? 'Active' : 'Inactive'}</span>
+              </div>
+              <button
+                type="button"
+                className="button-secondary button-small"
+                onClick={() => setEditingSubject({ semesterId: semester.id })}
+                disabled={!semester.is_active}
+              ><CirclePlus size={14} /> Add subject</button>
+            </div>
+            <DataTable
+              columns={subjectColumns}
+              data={semesterSubjects.slice(page * pageSize, page * pageSize + pageSize)}
+              pageIndex={page}
+              pageSize={pageSize}
+              totalCount={semesterSubjects.length}
+              onPageChange={(nextPage) => setSubjectPages((current) => ({ ...current, [semester.id]: nextPage }))}
+              loading={loading}
+              emptyMessage={semester.is_active
+                ? 'No subjects in this semester yet. Add one to start building the curriculum.'
+                : 'No subjects are assigned to this semester.'}
+            />
+          </article>
+        })}
+        {!loading && !sortedSemesters.length && <article className="admin-card directory-card academic-section">
+          <div className="table-empty">Add an active semester before adding subjects.</div>
+        </article>}
+      </div>
       {editingSemester !== undefined && <SemesterDialog
         departmentId={department.id}
         years={years}
@@ -257,8 +283,11 @@ export default function SubjectsPage() {
       />}
       {editingSubject !== undefined && <SubjectDialog
         departmentId={department.id}
-        semesters={editingSubject ? semesters : semesters.filter((semester) => semester.is_active)}
-        subject={editingSubject}
+        semesters={editingSubject && 'semesterId' in editingSubject
+          ? semesters.filter((semester) => semester.is_active)
+          : editingSubject ? semesters : semesters.filter((semester) => semester.is_active)}
+        subject={editingSubject && 'semesterId' in editingSubject ? null : editingSubject}
+        initialSemesterId={editingSubject && 'semesterId' in editingSubject ? editingSubject.semesterId : undefined}
         onClose={() => setEditingSubject(undefined)}
         onSaved={(message) => { setEditingSubject(undefined); setNotice(message); setReloadKey((key) => key + 1) }}
       />}
@@ -318,10 +347,11 @@ function SemesterDialog({ departmentId, years, semester, onClose, onSaved }: {
   )
 }
 
-function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
+function SubjectDialog({ departmentId, semesters, subject, initialSemesterId, onClose, onSaved }: {
   departmentId: string
   semesters: Semester[]
   subject: Subject | null
+  initialSemesterId?: string
   onClose: () => void
   onSaved: (message: string) => void
 }) {
@@ -329,7 +359,7 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<SubjectInput, undefined, SubjectValues>({
     resolver: zodResolver(subjectSchema),
     defaultValues: {
-      semester_id: subject?.semester_id ?? semesters.find((semester) => semester.is_active)?.id ?? '',
+      semester_id: subject?.semester_id ?? initialSemesterId ?? semesters.find((semester) => semester.is_active)?.id ?? '',
       study_year: subject?.study_year ?? '',
       code: subject?.code ?? '',
       name: subject?.name ?? '',

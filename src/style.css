@@ -326,6 +326,12 @@ a { color: inherit; }
 .hod-subject-percent { color: #74839b; font-size: 9px; text-align: right; }
 .academic-section { margin-bottom: 14px; }
 .academic-section .directory-toolbar { gap: 16px; }
+.semester-subject-groups { display: grid; gap: 14px; }
+.semester-subject-section { margin-bottom: 0; }
+.semester-subject-toolbar .directory-title { min-width: 0; flex-wrap: wrap; white-space: normal; }
+.semester-subject-toolbar .directory-title > div { min-width: 0; }
+.semester-subject-toolbar .directory-title h2 { color: #263650; font-size: 13px; }
+.semester-subject-toolbar .directory-title p { margin: 4px 0 0; color: #8995a8; font-size: 9px; }
 .year-calendar-note { margin: 0; color: #8995a8; font-size: 9px; line-height: 1.5; }
 .year-name-cell { display: flex; align-items: center; gap: 10px; }
 .year-icon { width: 30px; height: 30px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 8px; color: #2563eb; background: #eff6ff; }
