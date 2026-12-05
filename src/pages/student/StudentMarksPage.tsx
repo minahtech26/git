@@ -3,7 +3,9 @@ import { createColumnHelper } from '@tanstack/react-table'
 import { CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { DataTable } from '../../components/common/DataTable'
 import { fetchMyPublishedMarks } from '../../lib/studentMarksService'
-import type { StudentPublishedMark } from '../../types/database'
+import { fetchMyStudentSubjects } from '../../lib/studentProfileService'
+import type { StudentPublishedMark, StudentSubject } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 
 const column = createColumnHelper<StudentPublishedMark>()
 const pageSize = 25
@@ -15,9 +17,12 @@ function formatDate(value: string | null) {
 
 export default function StudentMarksPage() {
   const [rows, setRows] = useState<StudentPublishedMark[]>([])
+  const [subjects, setSubjects] = useState<StudentSubject[]>([])
   const [pageIndex, setPageIndex] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [subjectsLoading, setSubjectsLoading] = useState(true)
+  const [subjectsError, setSubjectsError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -28,6 +33,12 @@ export default function StudentMarksPage() {
       .then((result) => { if (active) setRows(result) })
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Published marks could not be loaded.') })
       .finally(() => { if (active) setLoading(false) })
+    setSubjectsLoading(true)
+    setSubjectsError('')
+    fetchMyStudentSubjects()
+      .then((result) => { if (active) setSubjects(result) })
+      .catch((cause: unknown) => { if (active) setSubjectsError(cause instanceof Error ? cause.message : 'Your enrolled subjects could not be loaded.') })
+      .finally(() => { if (active) setSubjectsLoading(false) })
     return () => { active = false }
   }, [reloadKey])
 
@@ -67,13 +78,42 @@ export default function StudentMarksPage() {
     <div className="student-marks-module">
       <div className="student-marks-heading">
         <div><div className="page-eyebrow">PUBLISHED ACADEMIC RECORDS</div><h1>My marks</h1><p>View results released for your enrolled subjects.</p></div>
-        <button type="button" className="button-secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}><RefreshCw size={14} className={loading ? 'spin-icon' : ''} /> Refresh</button>
+        <button type="button" className="button-secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={loading || subjectsLoading}><RefreshCw size={14} className={loading || subjectsLoading ? 'spin-icon' : ''} /> Refresh</button>
       </div>
       {error && <div className="page-error" role="alert"><div><strong>Results unavailable</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
+      {subjectsError && <div className="page-error" role="alert"><div><strong>Enrolled subjects unavailable</strong><span>{subjectsError}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
       <div className="student-marks-summary">
         <article className="admin-card"><span>Published assessments</span><strong>{loading ? '…' : rows.length}</strong><small>Across your enrolled subjects</small></article>
         <article className="admin-card"><span>Passing results</span><strong>{loading ? '…' : passedCount}</strong><small>Of {scoredCount} scored assessments</small></article>
       </div>
+      <article className="admin-card student-enrolled-subjects">
+        <div className="directory-toolbar">
+          <div className="directory-title"><h2>My enrolled subjects</h2><span>{subjectsLoading ? 'Loading' : `${subjects.length} subjects`}</span></div>
+        </div>
+        {subjectsLoading ? (
+          <div className="student-subjects-empty" role="status">Loading your enrolled subjects…</div>
+        ) : subjectsError ? null : subjects.length === 0 ? (
+          <div className="student-subjects-empty">No active subjects match your department, semester, and year of study yet.</div>
+        ) : (
+          <div className="student-marks-subject-list">
+            {subjects.map((subject) => {
+              const assessmentCount = rows.filter((mark) => mark.subject_code === subject.code
+                && mark.semester_name === subject.semester_name
+                && mark.academic_year === subject.academic_year).length
+              return <article className="student-marks-subject" key={subject.subject_id}>
+                <div className="student-marks-subject-heading">
+                  <strong>{subject.name}</strong>
+                  <span className="code-chip">{subject.code}</span>
+                </div>
+                <div className="student-marks-subject-details">
+                  <span>{subject.semester_name} · {subject.academic_year} · {studyYearLabel(subject.study_year)}</span>
+                  <span>{assessmentCount ? `${assessmentCount} published ${assessmentCount === 1 ? 'assessment' : 'assessments'}` : 'No published marks yet'}</span>
+                </div>
+              </article>
+            })}
+          </div>
+        )}
+      </article>
       <article className="admin-card student-marks-card">
         <div className="directory-toolbar">
           <div className="directory-title"><h2>Assessment results</h2><span>Read-only</span></div>

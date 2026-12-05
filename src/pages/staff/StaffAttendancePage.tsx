@@ -16,7 +16,7 @@ const statusLabels: Record<MarkingStatus, string> = {
   od: 'On duty',
   leave: 'Leave',
 }
-const statusValues: MarkingStatus[] = ['unmarked', 'present', 'absent', 'late', 'od', 'leave']
+const statusValues: AttendanceStatus[] = ['present', 'absent', 'late', 'od', 'leave']
 const pageSize = 25
 const column = createColumnHelper<AttendanceRosterRow>()
 
@@ -82,18 +82,19 @@ export default function StaffAttendancePage() {
     column.display({
       id: 'attendance_status',
       header: 'Attendance status',
-      cell: ({ row }) => <select
-        className={`attendance-status-select ${statuses[row.original.student_id] === 'unmarked' ? 'attendance-unmarked' : ''}`}
-        value={statuses[row.original.student_id] ?? 'unmarked'}
-        onChange={(event) => {
-          const value = event.target.value as MarkingStatus
-          setStatuses((current) => ({ ...current, [row.original.student_id]: value }))
-        }}
-        disabled={!editable || saving}
-        aria-label={`Attendance status for ${row.original.full_name}`}
-      >
-        {statusValues.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-      </select>,
+      cell: ({ row }) => {
+        const selectedStatus = statuses[row.original.student_id] ?? 'unmarked'
+        return <div className="attendance-status-options" role="group" aria-label={`Attendance status for ${row.original.full_name}`}>
+          {statusValues.map((status) => <button
+            key={status}
+            type="button"
+            className={`attendance-status-button attendance-status-${status}${selectedStatus === status ? ' selected' : ''}`}
+            onClick={() => setStatuses((current) => ({ ...current, [row.original.student_id]: status }))}
+            disabled={!editable || saving}
+            aria-pressed={selectedStatus === status}
+          >{statusLabels[status]}</button>)}
+        </div>
+      },
     }),
   ], [editable, saving, statuses])
 
