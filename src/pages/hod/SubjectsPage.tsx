@@ -302,7 +302,7 @@ function SemesterDialog({ departmentId, years, semester, onClose, onSaved }: {
   })
 
   return (
-    <Dialog title={semester ? 'Edit semester' : 'Create semester'} description="Set the shared academic period for all year groups." onClose={onClose}>
+    <Dialog title={semester ? 'Edit semester' : 'Create semester'} description="This period is shared across study years. Assign year of study on each subject and student enrollment." onClose={onClose}>
       <form className="dialog-form" onSubmit={submit}>
         {submitError && <div className="notice notice-error" role="alert">{submitError}</div>}
         <div className="form-grid">
