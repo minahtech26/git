@@ -29,6 +29,7 @@ const formSchema = z.object({
   batch: z.string().trim().min(1, 'Enter a batch.').max(40),
   program: z.string().trim().min(1, 'Enter a course or program.').max(120),
   semester_id: z.string().min(1, 'Select a semester.'),
+  study_year: z.coerce.number().int().min(1, 'Select a year of study.').max(4, 'Year of study must be between 1 and 4.'),
   date_of_birth: z.iso.date('Choose a valid date of birth.'),
   gender: z.enum(['', 'female', 'male', 'non_binary', 'undisclosed']),
   mobile_number: z.string().trim().min(7, 'Enter a valid mobile number.').max(30).regex(/^[+]?[0-9\s().-]+$/, 'Enter a valid mobile number.').refine((value) => (value.match(/\d/g)?.length ?? 0) >= 7, 'Enter at least 7 digits.'),
@@ -46,7 +47,8 @@ const formSchema = z.object({
   message: 'Date of birth cannot be in the future.',
 })
 
-type FormValues = z.infer<typeof formSchema>
+type FormInput = z.input<typeof formSchema>
+type FormValues = z.output<typeof formSchema>
 type StudentDetails = Awaited<ReturnType<typeof fetchStudentDetails>>
 const column = createColumnHelper<HodStudentRow>()
 const pageSize = 25
@@ -117,7 +119,7 @@ export default function StudentsPage() {
     return () => { active = false }
   }, [department.id, debouncedSearch, semesterNumber, academicYearId, status, pageIndex, reloadKey])
 
-  const activeSemesters = semesters.filter((semester) => semester.is_active && semester.study_year !== null)
+  const activeSemesters = semesters.filter((semester) => semester.is_active)
   const columns = useMemo(() => [
     column.accessor('full_name', {
       header: 'Student',
@@ -128,9 +130,8 @@ export default function StudentsPage() {
     column.accessor('semester_number', {
       header: 'Current enrollment',
       cell: (info) => {
-        const semester = semesters.find((item) => item.id === info.row.original.semester_id)
         return info.getValue()
-          ? <span>{studyYearLabel(semester?.study_year ?? null)} · Semester {info.getValue()} <span className="table-muted">· {info.row.original.academic_year ?? ''}</span></span>
+          ? <span>{studyYearLabel(info.row.original.study_year)} · Semester {info.getValue()} <span className="table-muted">· {info.row.original.academic_year ?? ''}</span></span>
           : <span className="table-muted">Not enrolled</span>
       },
     }),
@@ -172,9 +173,10 @@ export default function StudentsPage() {
         <button className="button-primary heading-action" type="button" onClick={() => { setEditing(null); setDialogOpen(true) }} disabled={!activeSemesters.length || filtersLoading}><CirclePlus size={16} /> Add student</button>
       </div>
       <div className="privacy-note"><ShieldCheck size={16} /><span>Student private details are only loaded when opening a profile and are available only to authorized department staff.</span></div>
+      {rows.some((row) => row.semester_id && row.study_year === null) && <div className="privacy-note"><ShieldCheck size={16} /><span>Edit legacy student profiles and assign their current year of study before they can access year-specific subjects.</span></div>}
       {notice && <div className="inline-success" role="status"><GraduationCap size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
       {(error || filterError || editError) && <div className="page-error" role="alert"><div><strong>Student management issue</strong><span>{error || filterError || editError}</span></div><button className="button-secondary button-small" onClick={() => { setEditError(''); setReloadKey((key) => key + 1) }}>Retry</button></div>}
-      {!filtersLoading && !activeSemesters.length && <div className="page-error"><div><strong>Set up a semester before admitting students</strong><span>Create or edit a department semester and assign it to a year of study first.</span></div><a className="button-secondary button-small" href="/hod/subjects">Manage semesters</a></div>}
+      {!filtersLoading && !activeSemesters.length && <div className="page-error"><div><strong>Set up a semester before admitting students</strong><span>Create an active department semester before admitting students.</span></div><a className="button-secondary button-small" href="/hod/subjects">Manage semesters</a></div>}
       <div className="admin-card directory-card">
         <div className="directory-toolbar student-toolbar">
           <div className="directory-title"><h2>Student records</h2><span>{total.toLocaleString()} students</span></div>
@@ -196,7 +198,7 @@ export default function StudentsPage() {
       {dialogOpen && <StudentDialog
         details={editing}
         semesters={editing
-          ? [...activeSemesters, ...semesters.filter((semester) => semester.id === editing.semesterId && semester.study_year === null)]
+          ? [...activeSemesters, ...semesters.filter((semester) => semester.id === editing.semesterId && !semester.is_active)]
           : activeSemesters}
         onClose={() => { setDialogOpen(false); setEditing(null) }}
         onSaved={(message) => {
@@ -219,7 +221,7 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
 }) {
   const [submitError, setSubmitError] = useState('')
   const values = details
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormInput, undefined, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       full_name: values?.fullName ?? '',
@@ -230,6 +232,7 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
       batch: values?.student.batch ?? '',
       program: values?.student.program ?? '',
       semester_id: values?.semesterId ?? '',
+      study_year: values?.studyYear ?? '',
       date_of_birth: values?.privateDetails.date_of_birth ?? '',
       gender: values?.privateDetails.gender ?? '',
       mobile_number: values?.privateDetails.mobile_number ?? '',
@@ -252,6 +255,7 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
       batch: form.batch,
       program: form.program,
       semester_id: form.semester_id,
+      study_year: form.study_year,
       date_of_birth: form.date_of_birth,
       gender: form.gender || null,
       mobile_number: form.mobile_number || null,
@@ -307,7 +311,8 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
           <Field label="Admission date" error={fieldError('admission_date')}><input type="date" {...register('admission_date')} /></Field>
           <Field label="Batch" error={fieldError('batch')}><input maxLength={40} placeholder="e.g. 2026–2030" {...register('batch')} /></Field>
           <Field label="Program / course" error={fieldError('program')}><input maxLength={120} {...register('program')} /></Field>
-          <Field label="Semester" error={fieldError('semester_id')}><select {...register('semester_id')}><option value="">Select a semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select></Field>
+          <Field label="Semester" error={fieldError('semester_id')}><select {...register('semester_id')}><option value="">Select a semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select></Field>
+          <Field label="Year of study" error={fieldError('study_year')}><select {...register('study_year')}><option value="">Select study year</option><option value="1">1st year</option><option value="2">2nd year</option><option value="3">3rd year</option><option value="4">4th year</option></select></Field>
           {details && <Field label="Student status" error={fieldError('status')}><select {...register('status')}><option value="active">Active</option><option value="graduated">Graduated</option><option value="suspended">Suspended</option><option value="withdrawn">Withdrawn</option></select></Field>}
         </div>
         <div className="dialog-actions">
@@ -320,5 +325,5 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
 }
 
 function Field({ label, error, children, wide = false }: { label: string; error?: string; children: React.ReactNode; wide?: boolean }) {
-  return <label className={`form-field ${wide ? 'form-field-wide' : ''}`}><span>{label}{['Full name', 'Email address', 'Date of birth', 'Mobile number', 'Address', 'Parent / guardian name', 'Guardian contact', 'Roll number', 'Admission number', 'Admission date', 'Batch', 'Program / course', 'Semester'].includes(label) && <> <b>*</b></>}</span>{children}{error && <small className="field-error">{error}</small>}</label>
+  return <label className={`form-field ${wide ? 'form-field-wide' : ''}`}><span>{label}{['Full name', 'Email address', 'Date of birth', 'Mobile number', 'Address', 'Parent / guardian name', 'Guardian contact', 'Roll number', 'Admission number', 'Admission date', 'Batch', 'Program / course', 'Semester', 'Year of study'].includes(label) && <> <b>*</b></>}</span>{children}{error && <small className="field-error">{error}</small>}</label>
 }

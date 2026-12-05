@@ -23,7 +23,6 @@ import { useHodDepartment } from './HodLayout'
 
 const semesterSchema = z.object({
   academic_year_id: z.string().min(1, 'Select an academic year.'),
-  study_year: z.coerce.number().int().min(1, 'Select a year of study.').max(4, 'Year of study must be between 1 and 4.'),
   number: z.coerce.number().int().min(1).max(12),
   name: z.string().trim().min(2, 'Enter a semester name.').max(60),
   starts_on: z.iso.date('Choose a valid start date.'),
@@ -35,6 +34,7 @@ const semesterSchema = z.object({
 
 const subjectSchema = z.object({
   semester_id: z.string().min(1, 'Select a semester.'),
+  study_year: z.coerce.number().int().min(1, 'Select a year of study.').max(4, 'Year of study must be between 1 and 4.'),
   code: z.string().trim().min(2, 'Enter a subject code.').max(20).regex(/^[A-Z0-9_-]+$/, 'Use uppercase letters, numbers, hyphens, or underscores.'),
   name: z.string().trim().min(2, 'Enter a subject name.').max(120),
   subject_type: z.enum(['theory', 'practical', 'elective']),
@@ -101,7 +101,7 @@ export default function SubjectsPage() {
         ...subject,
         semester_name: semesterNames.get(subject.semester_id) ?? 'Unavailable',
         academic_year: yearNames.get(semester?.academic_year_id ?? '') ?? 'Unavailable',
-        study_year_label: semester ? studyYearLabel(semester.study_year) : 'Unavailable',
+        study_year_label: studyYearLabel(subject.study_year),
       }
     })
 
@@ -109,10 +109,6 @@ export default function SubjectsPage() {
     semesterColumn.accessor('name', {
       header: 'Semester',
       cell: (info) => <div className="table-primary"><strong>{info.getValue()}</strong><small>Semester {info.row.original.number}</small></div>,
-    }),
-    semesterColumn.accessor('study_year', {
-      header: 'Year of study',
-      cell: (info) => info.getValue() === null ? 'Year not assigned' : studyYearLabel(info.getValue()),
     }),
     semesterColumn.accessor('academic_year_id', { header: 'Academic year', cell: (info) => yearNames.get(info.getValue()) ?? 'Unavailable' }),
     semesterColumn.accessor('starts_on', { header: 'Period', cell: (info) => `${info.getValue()} – ${info.row.original.ends_on}` }),
@@ -212,7 +208,7 @@ export default function SubjectsPage() {
       {notice && <div className="inline-success" role="status"><ShieldCheck size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
       {error && <div className="page-error" role="alert"><div><strong>Academic management issue</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
       {!years.length && !loading && <div className="page-error"><div><strong>No academic years are configured</strong><span>An administrator must create an academic year before semesters can be added.</span></div></div>}
-      {semesters.some((semester) => semester.study_year === null) && <div className="privacy-note"><ShieldCheck size={16} /><span>Edit each legacy semester and assign its 1st–4th year of study before creating subjects or admitting students into it.</span></div>}
+      {subjects.some((subject) => subject.study_year === null) && <div className="privacy-note"><ShieldCheck size={16} /><span>Assign a year of study to each legacy subject before students can access its class materials, attendance, or results.</span></div>}
       <article className="admin-card directory-card academic-section">
         <div className="directory-toolbar">
           <div className="directory-title"><h2>Department semesters</h2><span>{semesters.length} terms</span></div>
@@ -234,9 +230,9 @@ export default function SubjectsPage() {
           <div className="directory-title"><h2>Subjects</h2><span>{subjectRows.length} subjects</span></div>
           <div className="directory-filters">
             <select className="filter-select" value={semesterFilter} onChange={(event) => { setSemesterFilter(event.target.value); setSubjectPage(0) }} aria-label="Filter subjects by semester">
-              <option value="">All semesters</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name} · {yearNames.get(semester.academic_year_id) ?? ''}</option>)}
+              <option value="">All semesters</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {yearNames.get(semester.academic_year_id) ?? ''}</option>)}
             </select>
-            <button type="button" className="button-secondary button-small" onClick={() => setEditingSubject(null)} disabled={!semesters.some((semester) => semester.is_active && semester.study_year !== null)}><CirclePlus size={14} /> Add subject</button>
+            <button type="button" className="button-secondary button-small" onClick={() => setEditingSubject(null)} disabled={!semesters.some((semester) => semester.is_active)}><CirclePlus size={14} /> Add subject</button>
           </div>
         </div>
         <DataTable
@@ -247,9 +243,9 @@ export default function SubjectsPage() {
           totalCount={subjectRows.length}
           onPageChange={setSubjectPage}
           loading={loading}
-          emptyMessage={semesters.some((semester) => semester.is_active && semester.study_year !== null)
+          emptyMessage={semesters.some((semester) => semester.is_active)
             ? 'No subjects match this semester. Add a subject to start building the curriculum.'
-            : 'Assign a year of study to an active semester before adding subjects.'}
+            : 'Add an active semester before adding subjects.'}
         />
       </article>
       {editingSemester !== undefined && <SemesterDialog
@@ -261,7 +257,7 @@ export default function SubjectsPage() {
       />}
       {editingSubject !== undefined && <SubjectDialog
         departmentId={department.id}
-        semesters={editingSubject ? semesters : semesters.filter((semester) => semester.is_active && semester.study_year !== null)}
+        semesters={editingSubject ? semesters : semesters.filter((semester) => semester.is_active)}
         subject={editingSubject}
         onClose={() => setEditingSubject(undefined)}
         onSaved={(message) => { setEditingSubject(undefined); setNotice(message); setReloadKey((key) => key + 1) }}
@@ -288,7 +284,6 @@ function SemesterDialog({ departmentId, years, semester, onClose, onSaved }: {
     resolver: zodResolver(semesterSchema),
     defaultValues: {
       academic_year_id: semester?.academic_year_id ?? years.find((year) => year.is_current)?.id ?? '',
-      study_year: semester?.study_year ?? '',
       number: semester?.number ?? 1,
       name: semester?.name ?? '',
       starts_on: semester?.starts_on ?? '',
@@ -307,12 +302,11 @@ function SemesterDialog({ departmentId, years, semester, onClose, onSaved }: {
   })
 
   return (
-    <Dialog title={semester ? 'Edit semester' : 'Create semester'} description="Choose the program year and semester for this academic period." onClose={onClose}>
+    <Dialog title={semester ? 'Edit semester' : 'Create semester'} description="Set the shared academic period for all year groups." onClose={onClose}>
       <form className="dialog-form" onSubmit={submit}>
         {submitError && <div className="notice notice-error" role="alert">{submitError}</div>}
         <div className="form-grid">
           <label className="form-field form-field-wide"><span>Academic year <b>*</b></span><select {...register('academic_year_id')}><option value="">Select academic year</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? ' · Current' : ''}</option>)}</select>{errors.academic_year_id && <small className="field-error">{errors.academic_year_id.message}</small>}</label>
-          <label className="form-field"><span>Year of study <b>*</b></span><select {...register('study_year')}><option value="">Select study year</option><option value="1">1st year</option><option value="2">2nd year</option><option value="3">3rd year</option><option value="4">4th year</option></select>{errors.study_year && <small className="field-error">{errors.study_year.message}</small>}</label>
           <Field label="Semester number" error={errors.number?.message}><input type="number" min={1} max={12} {...register('number', { valueAsNumber: true })} /></Field>
           <Field label="Semester name" error={errors.name?.message}><input maxLength={60} placeholder="e.g. Semester 1" {...register('name')} /></Field>
           <Field label="Start date" error={errors.starts_on?.message}><input type="date" {...register('starts_on')} /></Field>
@@ -332,10 +326,11 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
   onSaved: (message: string) => void
 }) {
   const [submitError, setSubmitError] = useState('')
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<SubjectInput, undefined, SubjectValues>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<SubjectInput, undefined, SubjectValues>({
     resolver: zodResolver(subjectSchema),
     defaultValues: {
       semester_id: subject?.semester_id ?? semesters.find((semester) => semester.is_active)?.id ?? '',
+      study_year: subject?.study_year ?? '',
       code: subject?.code ?? '',
       name: subject?.name ?? '',
       subject_type: subject?.subject_type ?? 'theory',
@@ -344,8 +339,6 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
       description: subject?.description ?? '',
     },
   })
-  const selectedSemesterId = watch('semester_id')
-  const selectedSemester = semesters.find((semester) => semester.id === selectedSemesterId)
 
   const submit = handleSubmit(async (values) => {
     setSubmitError('')
@@ -364,14 +357,14 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
   })
 
   return (
-    <Dialog title={subject ? 'Edit subject' : 'Create subject'} description="Subject codes are unique within each department semester." onClose={onClose} wide>
+    <Dialog title={subject ? 'Edit subject' : 'Create subject'} description="Assign each subject to its semester and the year group it serves." onClose={onClose} wide>
       <form className="dialog-form" onSubmit={submit}>
         {submitError && <div className="notice notice-error" role="alert">{submitError}</div>}
         <div className="form-grid">
           <Field label="Subject code" error={errors.code?.message}><input autoFocus maxLength={20} autoCapitalize="characters" {...register('code', { onChange: (event) => event.target.value = event.target.value.toUpperCase() })} /></Field>
           <Field label="Subject name" error={errors.name?.message}><input maxLength={120} {...register('name')} /></Field>
-          <Field label="Semester" error={errors.semester_id?.message}><select {...register('semester_id')}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.study_year === null ? 'Year not assigned' : studyYearLabel(semester.study_year)} · {semester.name} · {semester.starts_on.slice(0, 4)}{semester.is_active ? '' : ' (inactive)'}</option>)}</select></Field>
-          <label className="form-field"><span>Year of study</span><input value={selectedSemester ? studyYearLabel(selectedSemester.study_year) : ''} readOnly placeholder="Select a semester first" /><small>Set the year when creating or editing the semester.</small></label>
+          <Field label="Semester" error={errors.semester_id?.message}><select {...register('semester_id')}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {semester.starts_on.slice(0, 4)}{semester.is_active ? '' : ' (inactive)'}</option>)}</select></Field>
+          <Field label="Year of study" error={errors.study_year?.message}><select {...register('study_year')}><option value="">Select study year</option><option value="1">1st year</option><option value="2">2nd year</option><option value="3">3rd year</option><option value="4">4th year</option></select></Field>
           <Field label="Subject type" error={errors.subject_type?.message}><select {...register('subject_type')}><option value="theory">Theory</option><option value="practical">Practical</option><option value="elective">Elective</option></select></Field>
           <Field label="Credits" error={errors.credits?.message}><input type="number" min={0} max={60} step="0.5" {...register('credits', { valueAsNumber: true })} /></Field>
           <Field label="Weekly hours" error={errors.weekly_hours?.message}><input type="number" min={0} max={60} {...register('weekly_hours', { valueAsNumber: true })} /></Field>

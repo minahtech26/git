@@ -99,6 +99,7 @@ Deno.serve(async (request) => {
   const batch = text(payload.batch)
   const program = text(payload.program)
   const semesterId = text(payload.semester_id)
+  const studyYear = payload.study_year
   const admissionDate = payload.admission_date
   const dateOfBirth = payload.date_of_birth
   const gender = payload.gender
@@ -116,6 +117,7 @@ Deno.serve(async (request) => {
     || admissionNumber.length < 1 || admissionNumber.length > 40
     || batch.length < 1 || batch.length > 40
     || program.length < 1 || program.length > 120
+    || typeof studyYear !== 'number' || !Number.isInteger(studyYear) || studyYear < 1 || studyYear > 4
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(semesterId)
     || typeof admissionDate !== 'string' || !validDate(admissionDate)
     || !validDate(dateOfBirth)
@@ -176,6 +178,7 @@ Deno.serve(async (request) => {
     p_profile_id: invitation.user.id,
     p_department_id: staffDetails.department_id,
     p_semester_id: semesterId,
+    p_study_year: studyYear,
     p_full_name: fullName,
     p_roll_number: rollNumber,
     p_admission_number: admissionNumber,

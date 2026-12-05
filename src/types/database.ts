@@ -72,7 +72,6 @@ export interface Semester {
   id: string
   department_id: string
   academic_year_id: string
-  study_year: number | null
   number: number
   name: string
   starts_on: string
@@ -122,6 +121,7 @@ export interface StudentEnrollment {
   id: string
   student_id: string
   semester_id: string
+  study_year: number | null
   status: 'enrolled' | 'completed' | 'withdrawn'
   enrolled_at: string
   created_at: string
@@ -132,6 +132,7 @@ export interface Subject {
   id: string
   department_id: string
   semester_id: string
+  study_year: number | null
   code: string
   name: string
   subject_type: 'theory' | 'practical' | 'elective'
@@ -167,6 +168,7 @@ export interface HodStudentRow {
   batch: string
   program: string
   semester_id: string | null
+  study_year: number | null
   semester_number: number | null
   semester_name: string | null
   academic_year_id: string | null
@@ -226,6 +228,7 @@ export interface DepartmentScheduleRow {
   subject_id: string
   subject_code: string
   subject_name: string
+  study_year: number | null
   semester_id: string
   semester_name: string
   day_of_week: number
@@ -239,6 +242,7 @@ export interface StudentScheduleRow {
   subject_id: string
   subject_code: string
   subject_name: string
+  study_year: number | null
   semester_name: string
   day_of_week: number
   starts_at: string
@@ -252,6 +256,7 @@ export interface StaffClassRow {
   semester_id: string
   subject_code: string
   subject_name: string
+  study_year: number | null
   subject_type: Subject['subject_type']
   semester_name: string
   semester_number: number
@@ -742,6 +747,7 @@ export interface Database {
           p_profile_id: string
           p_department_id: string
           p_semester_id: string
+          p_study_year: number
           p_full_name: string
           p_roll_number: string
           p_admission_number: string
@@ -763,6 +769,7 @@ export interface Database {
         Args: {
           p_student_id: string
           p_semester_id: string
+          p_study_year: number
           p_full_name: string
           p_roll_number: string
           p_admission_number: string

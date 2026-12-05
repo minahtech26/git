@@ -14,6 +14,7 @@ const classSchema = z.object({
   semester_id: z.string(),
   subject_code: z.string(),
   subject_name: z.string(),
+  study_year: z.number().int().min(1).max(4).nullable(),
   subject_type: z.enum(['theory', 'practical', 'elective']),
   semester_name: z.string(),
   semester_number: z.number(),

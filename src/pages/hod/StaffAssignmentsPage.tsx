@@ -133,7 +133,7 @@ export default function StaffAssignmentsPage() {
     <section className="page-content admin-page-content">
       <div className="admin-page-heading">
         <div><div className="page-eyebrow">{department.code} · TEACHING ALLOCATION</div><h1>Staff-subject assignments</h1><p>Allocate department staff to subjects and keep a complete change history.</p></div>
-        <button className="button-primary heading-action" type="button" disabled={!semesters.some((semester) => semester.is_active && semester.study_year !== null) || !staff.length || !subjects.some((subject) => subject.is_active)} onClick={() => setDialogOpen(true)}><CirclePlus size={16} /> Assign staff</button>
+        <button className="button-primary heading-action" type="button" disabled={!semesters.some((semester) => semester.is_active) || !staff.length || !subjects.some((subject) => subject.is_active)} onClick={() => setDialogOpen(true)}><CirclePlus size={16} /> Assign staff</button>
       </div>
       <div className="privacy-note"><UserRoundCog size={16} /><span>Only active staff assigned to this department can be allocated. Revocation preserves the original assignment record.</span></div>
       {notice && <div className="inline-success" role="status"><ShieldCheck size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
@@ -143,13 +143,13 @@ export default function StaffAssignmentsPage() {
         <div className="directory-toolbar">
           <div className="directory-title"><h2>Allocation history</h2><span>{assignments.length} records</span></div>
           <select className="filter-select" value={semesterId} onChange={(event) => { setSemesterId(event.target.value); setPageIndex(0) }} aria-label="Filter assignments by semester">
-            <option value="">All semesters</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name} · {yearNames.get(semester.academic_year_id) ?? ''}</option>)}
+            <option value="">All semesters</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {yearNames.get(semester.academic_year_id) ?? ''}</option>)}
           </select>
         </div>
         <DataTable columns={columns} data={assignments.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize)} pageIndex={pageIndex} pageSize={pageSize} totalCount={assignments.length} onPageChange={setPageIndex} loading={loading} emptyMessage="No staff allocations exist for this semester." />
       </div>
       {dialogOpen && profile && <AssignmentDialog
-        semesters={semesters.filter((semester) => semester.is_active && semester.study_year !== null)}
+        semesters={semesters.filter((semester) => semester.is_active)}
         subjects={subjects.filter((subject) => subject.is_active)}
         staff={staff}
         assignedBy={profile.id}
@@ -205,9 +205,9 @@ function AssignmentDialog({ semesters, subjects, staff, assignedBy, onClose, onS
         {submitError && <div className="notice notice-error" role="alert">{submitError}</div>}
         <div className="form-grid">
           <Field label="Semester" error={errors.semester_id?.message}>
-            <select {...register('semester_id', { onChange: () => setValue('subject_id', '') })}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select>
+            <select {...register('semester_id', { onChange: () => setValue('subject_id', '') })}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select>
           </Field>
-          <Field label="Subject" error={errors.subject_id?.message}><select {...register('subject_id')}><option value="">Select subject</option>{availableSubjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.code} · {subject.name}</option>)}</select></Field>
+          <Field label="Subject" error={errors.subject_id?.message}><select {...register('subject_id')}><option value="">Select subject</option>{availableSubjects.map((subject) => <option key={subject.id} value={subject.id}>{studyYearLabel(subject.study_year)} · {subject.code} · {subject.name}</option>)}</select></Field>
           <Field label="Staff member" error={errors.staff_profile_id?.message} wide><select {...register('staff_profile_id')}><option value="">Select staff</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.full_name} · {member.employee_id}</option>)}</select></Field>
         </div>
         <div className="dialog-actions"><button type="button" className="button-secondary" disabled={isSubmitting} onClick={onClose}>Cancel</button><button type="submit" className="button-primary" disabled={isSubmitting}>{isSubmitting ? 'Saving assignment…' : 'Assign staff'}</button></div>

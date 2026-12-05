@@ -97,7 +97,7 @@ export default function StudentDirectoryPage() {
       if (!supabase) return
       const { data, error: semesterError } = await supabase
         .from('semesters')
-        .select('id, department_id, academic_year_id, study_year, number, name, starts_on, ends_on, is_active, created_at, updated_at')
+        .select('id, department_id, academic_year_id, number, name, starts_on, ends_on, is_active, created_at, updated_at')
         .eq('department_id', departmentId)
         .order('number')
       if (!active) return

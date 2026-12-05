@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Clock3, RefreshCw } from 'lucide-react'
 import { fetchStudentTimetable } from '../../lib/timetableService'
 import type { StudentScheduleRow } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -54,7 +55,7 @@ export default function StudentTimetablePage() {
                   {group.rows.map((row) => (
                     <div className="timetable-slot" key={row.id}>
                       <div className="timetable-slot-time"><Clock3 size={14} /><strong>{formatTime(row.starts_at)}–{formatTime(row.ends_at)}</strong></div>
-                      <div className="timetable-slot-copy"><strong>{row.subject_code} · {row.subject_name}</strong><span>{row.room ?? 'Room not assigned'} · {row.semester_name}</span></div>
+                      <div className="timetable-slot-copy"><strong>{row.subject_code} · {row.subject_name}</strong><span>{studyYearLabel(row.study_year)} · {row.room ?? 'Room not assigned'} · {row.semester_name}</span></div>
                     </div>
                   ))}
                 </div>

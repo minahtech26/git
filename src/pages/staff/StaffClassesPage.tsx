@@ -1,5 +1,6 @@
 import { BookOpenCheck, CalendarDays, Clock3, Users } from 'lucide-react'
 import type { StaffScheduleSlot } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 import { useStaffWorkspace } from './StaffLayout'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -39,7 +40,7 @@ export default function StaffClassesPage() {
               <span className="role-tag">{item.subject_type}</span>
             </div>
             <h2>{item.subject_name}</h2>
-            <p className="staff-class-term">{item.semester_name} · Semester {item.semester_number} · {item.academic_year}</p>
+            <p className="staff-class-term">{studyYearLabel(item.study_year)} · {item.semester_name} · Semester {item.semester_number} · {item.academic_year}</p>
             <div className="staff-class-size"><Users size={15} /><strong>{item.student_count}</strong><span>active enrolled students</span></div>
             <div className="staff-class-schedule-heading"><CalendarDays size={14} /><strong>Timetable</strong></div>
             <Schedule slots={item.schedules} />

@@ -51,6 +51,7 @@ export interface HODStudentInput {
   batch: string
   program: string
   semester_id: string
+  study_year: number
   date_of_birth: string
   gender: StudentPrivateDetails['gender']
   mobile_number: string | null
@@ -74,7 +75,7 @@ function getClient() {
 export function getAcademicErrorMessage(error: { code?: string }) {
   if (error.code === '23505') return 'A record with that code, roll number, or admission number already exists.'
   if (error.code === '23503') return 'This record is being used by academic history and cannot be removed.'
-  if (error.code === '23514') return 'The selected department, semester, or academic dates conflict with institutional rules.'
+  if (error.code === '23514') return 'The selected department, semester, study year, or academic dates conflict with institutional rules.'
   if (error.code === '42501') return 'Your account is not authorized to perform this action.'
   if (error.code === 'P0002') return 'The requested record is no longer available. Refresh and try again.'
   if (error.code === '22023') return 'Some of the submitted information is invalid.'
@@ -117,7 +118,21 @@ export async function fetchHodStudents(input: {
     p_page_size: input.pageSize,
   })
   if (error) throw new Error(getAcademicErrorMessage(error))
-  return data
+  if (!data.length) return data
+  const { data: enrollments, error: enrollmentError } = await getClient()
+    .from('student_enrollments')
+    .select('student_id, semester_id, study_year')
+    .in('student_id', data.map((student) => student.id))
+    .eq('status', 'enrolled')
+  if (enrollmentError) throw new Error(getAcademicErrorMessage(enrollmentError))
+  const studyYears = new Map(enrollments.map((enrollment) => [
+    `${enrollment.student_id}:${enrollment.semester_id}`,
+    enrollment.study_year,
+  ]))
+  return data.map((student) => ({
+    ...student,
+    study_year: studyYears.get(`${student.id}:${student.semester_id}`) ?? null,
+  }))
 }
 
 export async function fetchStudentDetails(studentId: string) {
@@ -132,7 +147,7 @@ export async function fetchStudentDetails(studentId: string) {
       .eq('student_id', studentId)
       .maybeSingle(),
     client.from('student_enrollments')
-      .select('id, student_id, semester_id, status, enrolled_at, created_at, updated_at')
+      .select('id, student_id, semester_id, study_year, status, enrolled_at, created_at, updated_at')
       .eq('student_id', studentId)
       .eq('status', 'enrolled')
       .order('enrolled_at', { ascending: false })
@@ -156,6 +171,7 @@ export async function fetchStudentDetails(studentId: string) {
     student: studentResult.data,
     privateDetails: privateResult.data,
     semesterId: enrollmentResult.data?.semester_id ?? '',
+    studyYear: enrollmentResult.data?.study_year ?? null,
     fullName: profile.full_name,
   }
 }
@@ -184,6 +200,7 @@ export async function updateStudent(input: HODStudentUpdateInput) {
   const { error } = await getClient().rpc('hod_update_student', {
     p_student_id: input.id,
     p_semester_id: input.semester_id,
+    p_study_year: input.study_year,
     p_full_name: input.full_name,
     p_roll_number: input.roll_number,
     p_admission_number: input.admission_number,
@@ -234,7 +251,7 @@ export async function setCurrentAcademicYear(id: string, isCurrent: boolean) {
 export async function fetchDepartmentSemesters(departmentId: string): Promise<Semester[]> {
   const { data, error } = await getClient()
     .from('semesters')
-    .select('id, department_id, academic_year_id, study_year, number, name, starts_on, ends_on, is_active, created_at, updated_at')
+    .select('id, department_id, academic_year_id, number, name, starts_on, ends_on, is_active, created_at, updated_at')
     .eq('department_id', departmentId)
     .order('academic_year_id')
     .order('number')
@@ -242,12 +259,11 @@ export async function fetchDepartmentSemesters(departmentId: string): Promise<Se
   return data
 }
 
-export async function saveSemester(input: Pick<Semester, 'department_id' | 'academic_year_id' | 'number' | 'name' | 'starts_on' | 'ends_on'> & { id?: string; study_year: number }) {
+export async function saveSemester(input: Pick<Semester, 'department_id' | 'academic_year_id' | 'number' | 'name' | 'starts_on' | 'ends_on'> & { id?: string }) {
   const client = getClient()
   const values = {
     department_id: input.department_id,
     academic_year_id: input.academic_year_id,
-    study_year: input.study_year,
     number: input.number,
     name: input.name,
     starts_on: input.starts_on,
@@ -267,18 +283,19 @@ export async function setSemesterActive(id: string, isActive: boolean) {
 export async function fetchDepartmentSubjects(departmentId: string): Promise<Subject[]> {
   const { data, error } = await getClient()
     .from('subjects')
-    .select('id, department_id, semester_id, code, name, subject_type, credits, weekly_hours, description, is_active, created_at, updated_at')
+    .select('id, department_id, semester_id, study_year, code, name, subject_type, credits, weekly_hours, description, is_active, created_at, updated_at')
     .eq('department_id', departmentId)
     .order('code')
   if (error) throw new Error(getAcademicErrorMessage(error))
   return data
 }
 
-export async function saveSubject(input: Pick<Subject, 'department_id' | 'semester_id' | 'code' | 'name' | 'subject_type' | 'credits' | 'weekly_hours' | 'description'> & { id?: string }) {
+export async function saveSubject(input: Pick<Subject, 'department_id' | 'semester_id' | 'study_year' | 'code' | 'name' | 'subject_type' | 'credits' | 'weekly_hours' | 'description'> & { id?: string }) {
   const client = getClient()
   const values = {
     department_id: input.department_id,
     semester_id: input.semester_id,
+    study_year: input.study_year,
     code: input.code,
     name: input.name,
     subject_type: input.subject_type,
@@ -289,6 +306,7 @@ export async function saveSubject(input: Pick<Subject, 'department_id' | 'semest
   const result = input.id
     ? await client.from('subjects').update({
       semester_id: input.semester_id,
+      study_year: input.study_year,
       code: input.code,
       name: input.name,
       subject_type: input.subject_type,

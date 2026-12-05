@@ -74,15 +74,16 @@ npm run test:staging
 
 - Verify HOD timetable creation is limited to subjects and semesters in the assigned department.
 - Reject a slot with an end time at or before its start time.
-- Reject overlapping subject slots on the same semester and weekday.
+- Reject overlapping subject slots for the same study year, semester, and weekday, while allowing different year groups to run concurrently.
 - Reject room double-booking at overlapping times.
 - Verify edit/delete operations cannot target a schedule outside the HOD's department.
 - Verify staff see only their assigned class schedules and students see only subjects from their enrollment history.
 
-## Phase 13 program-year checks
+## Phase 13 study-year checks
 
-- Assign semesters to each of the four study years and verify academic-calendar year remains a separate field.
-- Confirm the same semester number can exist for multiple study years in the same academic year.
-- Verify new subjects and student enrollments are rejected for semesters without an assigned study year.
-- Enroll a student in a specific year/semester, create subjects for that same semester, and verify the student sees only the associated course materials, assignments, and results.
-- Verify a semester's study year cannot be changed after subjects or enrollments have been recorded.
+- Confirm semesters remain shared and have no study-year classification.
+- Assign subjects and student enrollments to each study year independently of the semester.
+- Verify new subjects and enrollments require a study year from 1–4.
+- For the same semester, create subjects for multiple years and confirm a student sees only materials, assignments, attendance, timetable entries, and published results matching their enrollment year.
+- Verify attendance and marks roster/save RPCs reject students from other year groups.
+- Confirm a subject year cannot change after allocations or academic records exist, and enrollment year changes cannot rewrite completed academic history.
