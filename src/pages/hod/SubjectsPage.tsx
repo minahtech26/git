@@ -45,11 +45,19 @@ type SemesterInput = z.input<typeof semesterSchema>
 type SemesterValues = z.output<typeof semesterSchema>
 type SubjectInput = z.input<typeof subjectSchema>
 type SubjectValues = z.output<typeof subjectSchema>
-type SubjectRow = Subject & { semester_name: string; academic_year: string }
+type SubjectRow = Subject & { semester_name: string; academic_year: string; study_year: string }
 
 const semesterColumn = createColumnHelper<Semester>()
 const subjectColumn = createColumnHelper<SubjectRow>()
 const pageSize = 10
+
+function studyYearLabel(semesterNumber: number) {
+  const year = Math.ceil(semesterNumber / 2)
+  const suffix = year % 100 >= 11 && year % 100 <= 13
+    ? 'th'
+    : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[year] ?? 'th'
+  return `${year}${suffix} year`
+}
 
 export default function SubjectsPage() {
   const department = useHodDepartment()
@@ -90,13 +98,18 @@ export default function SubjectsPage() {
 
   const yearNames = useMemo(() => new Map(years.map((year) => [year.id, year.name])), [years])
   const semesterNames = useMemo(() => new Map(semesters.map((semester) => [semester.id, semester.name])), [semesters])
+  const semestersById = useMemo(() => new Map(semesters.map((semester) => [semester.id, semester])), [semesters])
   const subjectRows: SubjectRow[] = subjects
     .filter((subject) => !semesterFilter || subject.semester_id === semesterFilter)
-    .map((subject) => ({
-      ...subject,
-      semester_name: semesterNames.get(subject.semester_id) ?? 'Unavailable',
-      academic_year: yearNames.get(semesters.find((semester) => semester.id === subject.semester_id)?.academic_year_id ?? '') ?? 'Unavailable',
-    }))
+    .map((subject) => {
+      const semester = semestersById.get(subject.semester_id)
+      return {
+        ...subject,
+        semester_name: semesterNames.get(subject.semester_id) ?? 'Unavailable',
+        academic_year: yearNames.get(semester?.academic_year_id ?? '') ?? 'Unavailable',
+        study_year: semester ? studyYearLabel(semester.number) : 'Unavailable',
+      }
+    })
 
   const semesterColumns = useMemo(() => [
     semesterColumn.accessor('name', {
@@ -127,6 +140,7 @@ export default function SubjectsPage() {
       header: 'Subject',
       cell: (info) => <div className="table-primary"><strong>{info.getValue()}</strong><small>{info.row.original.semester_name} · {info.row.original.academic_year}</small></div>,
     }),
+    subjectColumn.accessor('study_year', { header: 'Year of study' }),
     subjectColumn.accessor('subject_type', { header: 'Type', cell: (info) => <span className="role-tag">{info.getValue()}</span> }),
     subjectColumn.accessor('credits', { header: 'Credits' }),
     subjectColumn.accessor('weekly_hours', { header: 'Hours / week' }),
@@ -315,7 +329,7 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
   onSaved: (message: string) => void
 }) {
   const [submitError, setSubmitError] = useState('')
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<SubjectInput, undefined, SubjectValues>({
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<SubjectInput, undefined, SubjectValues>({
     resolver: zodResolver(subjectSchema),
     defaultValues: {
       semester_id: subject?.semester_id ?? semesters.find((semester) => semester.is_active)?.id ?? '',
@@ -327,6 +341,8 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
       description: subject?.description ?? '',
     },
   })
+  const selectedSemesterId = watch('semester_id')
+  const selectedSemester = semesters.find((semester) => semester.id === selectedSemesterId)
 
   const submit = handleSubmit(async (values) => {
     setSubmitError('')
@@ -351,7 +367,8 @@ function SubjectDialog({ departmentId, semesters, subject, onClose, onSaved }: {
         <div className="form-grid">
           <Field label="Subject code" error={errors.code?.message}><input autoFocus maxLength={20} autoCapitalize="characters" {...register('code', { onChange: (event) => event.target.value = event.target.value.toUpperCase() })} /></Field>
           <Field label="Subject name" error={errors.name?.message}><input maxLength={120} {...register('name')} /></Field>
-          <Field label="Semester" error={errors.semester_id?.message}><select {...register('semester_id')}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {semester.starts_on.slice(0, 4)}{semester.is_active ? '' : ' (inactive)'}</option>)}</select></Field>
+          <Field label="Semester" error={errors.semester_id?.message}><select {...register('semester_id')}><option value="">Select semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {studyYearLabel(semester.number)} · {semester.starts_on.slice(0, 4)}{semester.is_active ? '' : ' (inactive)'}</option>)}</select></Field>
+          <label className="form-field"><span>Year of study</span><input value={selectedSemester ? studyYearLabel(selectedSemester.number) : ''} readOnly placeholder="Select a semester first" /><small>Derived from the selected semester number.</small></label>
           <Field label="Subject type" error={errors.subject_type?.message}><select {...register('subject_type')}><option value="theory">Theory</option><option value="practical">Practical</option><option value="elective">Elective</option></select></Field>
           <Field label="Credits" error={errors.credits?.message}><input type="number" min={0} max={60} step="0.5" {...register('credits', { valueAsNumber: true })} /></Field>
           <Field label="Weekly hours" error={errors.weekly_hours?.message}><input type="number" min={0} max={60} {...register('weekly_hours', { valueAsNumber: true })} /></Field>

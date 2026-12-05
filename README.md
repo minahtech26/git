@@ -37,6 +37,8 @@ The staff Edge Function verifies the caller's Supabase JWT and active administra
 3. Assign each HOD to a department through the administrator staff/department workflows. The HOD workspace only loads the department assigned to the authenticated HOD.
 4. As the HOD, create department semesters and subjects, allocate active department staff, and admit students into an active semester. Student admissions send a Supabase Auth invitation; the student sets a password through the same `/set-password` flow as invited staff.
 
+The subject form displays the year of study derived from its semester number (semesters 1–2 are first year, 3–4 second year, and so on). This is derived rather than stored separately so a subject cannot have a year that conflicts with its assigned semester.
+
 Student profile contact details and date of birth are stored separately from directory-visible records and are only loaded when an authorized department user opens a profile. Moving a student to a new semester closes the active enrollment and creates a new history row. Completed historical enrollment rows cannot be reused or rewritten.
 
 ## Phase 4 staff attendance
