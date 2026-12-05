@@ -1,0 +1,32 @@
+project_id = "global-institute-student-management"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/**"]
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+secure_password_change = true
+
+[functions.admin-provision-staff]
+verify_jwt = true
+
+[functions.hod-provision-student]
+verify_jwt = true
+
+[functions.student-roll-dob-login]
+verify_jwt = false
