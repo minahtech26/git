@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { supabase } from './supabase'
-import type { StudentProfileSummary } from '../types/database'
+import type { StudentProfileSummary, StudentSubject } from '../types/database'
 
 const profileSchema = z.object({
   profile_id: z.string(),
@@ -32,6 +32,17 @@ const contactSchema = z.object({
   emergency_contact: z.string().trim().max(30).refine((value) => !value || (/^[+]?[0-9\s().-]+$/.test(value) && value.replace(/\D/g, '').length >= 7)),
 })
 
+const studentSubjectSchema = z.object({
+  subject_id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  subject_type: z.enum(['theory', 'practical', 'elective']),
+  credits: z.number(),
+  study_year: z.number().int().min(1).max(4),
+  semester_name: z.string(),
+  academic_year: z.string(),
+})
+
 export type StudentContactValues = z.infer<typeof contactSchema>
 
 function getClient() {
@@ -51,6 +62,15 @@ export async function fetchMyStudentProfile(): Promise<StudentProfileSummary> {
   const rows = z.array(profileSchema).parse(data)
   if (!rows[0]) throw new Error('Your student profile is not available. Contact your department.')
   return rows[0]
+}
+
+export async function fetchMyStudentSubjects(): Promise<StudentSubject[]> {
+  const { data, error } = await getClient().rpc('student_list_my_subjects')
+  if (error) {
+    if (error.code === '42501') throw new Error('You are not authorized to view these subjects.')
+    throw new Error('Your subjects could not be loaded. Check your connection and try again.')
+  }
+  return z.array(studentSubjectSchema).parse(data)
 }
 
 export async function updateMyStudentContact(values: StudentContactValues): Promise<void> {

@@ -144,6 +144,17 @@ export interface Subject {
   updated_at: string
 }
 
+export interface StudentSubject {
+  subject_id: string
+  code: string
+  name: string
+  subject_type: Subject['subject_type']
+  credits: number
+  study_year: number
+  semester_name: string
+  academic_year: string
+}
+
 export interface StaffSubjectAssignment {
   id: string
   staff_profile_id: string
@@ -884,6 +895,10 @@ export interface Database {
       student_get_my_profile: {
         Args: {}
         Returns: StudentProfileSummary[]
+      }
+      student_list_my_subjects: {
+        Args: {}
+        Returns: StudentSubject[]
       }
       student_update_my_contact_details: {
         Args: {

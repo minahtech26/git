@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { RefreshCw, Save, ShieldCheck, UserRound } from 'lucide-react'
+import { BookOpen, RefreshCw, Save, ShieldCheck, UserRound } from 'lucide-react'
 import {
   fetchMyStudentProfile,
+  fetchMyStudentSubjects,
   updateMyStudentContact,
   type StudentContactValues,
 } from '../../lib/studentProfileService'
-import type { StudentProfileSummary } from '../../types/database'
+import type { StudentProfileSummary, StudentSubject } from '../../types/database'
 
 const contactSchema = z.object({
   mobile_number: z.string().trim().min(7, 'Enter a valid mobile number.').max(30, 'Mobile number is too long.').regex(/^[+]?[0-9\s().-]+$/, 'Use digits and standard phone punctuation.').refine((value) => value.replace(/\D/g, '').length >= 7, 'Enter at least seven digits.'),
@@ -36,6 +37,10 @@ export default function StudentProfilePage() {
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
   const [notice, setNotice] = useState('')
+  const [subjects, setSubjects] = useState<StudentSubject[]>([])
+  const [subjectsLoading, setSubjectsLoading] = useState(true)
+  const [subjectsError, setSubjectsError] = useState('')
+  const [subjectsReloadKey, setSubjectsReloadKey] = useState(0)
   const {
     register,
     handleSubmit,
@@ -76,6 +81,19 @@ export default function StudentProfilePage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [reset])
+
+  useEffect(() => {
+    let active = true
+    setSubjectsLoading(true)
+    setSubjectsError('')
+    fetchMyStudentSubjects()
+      .then((result) => { if (active) setSubjects(result) })
+      .catch((cause: unknown) => {
+        if (active) setSubjectsError(cause instanceof Error ? cause.message : 'Your subjects could not be loaded.')
+      })
+      .finally(() => { if (active) setSubjectsLoading(false) })
+    return () => { active = false }
+  }, [subjectsReloadKey])
 
   const onSubmit = handleSubmit(async (values) => {
     setSaveError('')
@@ -140,6 +158,39 @@ export default function StudentProfilePage() {
             <label className="form-field"><span>Emergency contact <small>(optional)</small></span><input autoComplete="tel" {...register('emergency_contact')} />{errors.emergency_contact && <small className="field-error">{errors.emergency_contact.message}</small>}</label>
             <button type="submit" className="button-primary" disabled={isSubmitting}>{isSubmitting ? <><span className="button-spinner" /> Saving</> : <><Save size={15} /> Save contact details</>}</button>
           </form>
+        </section>
+        <section className="admin-card student-profile-subjects">
+          <div className="admin-card-heading">
+            <div><h2>My subjects</h2><p>Automatically matched to your department, semester, and year of study</p></div>
+            <BookOpen size={19} />
+          </div>
+          {subjectsError && (
+            <div className="page-error" role="alert">
+              <div><strong>Subjects unavailable</strong><span>{subjectsError}</span></div>
+              <button className="button-secondary button-small" type="button" onClick={() => setSubjectsReloadKey((key) => key + 1)}>Retry</button>
+            </div>
+          )}
+          {subjectsLoading ? (
+            <div className="student-profile-loading" role="status"><RefreshCw size={17} className="spin-icon" /> Loading your subjects…</div>
+          ) : subjectsError ? null : subjects.length === 0 ? (
+            <div className="student-subjects-empty">No active subjects match your current enrollment yet. They will appear here when subjects are set up for your department, semester, and year.</div>
+          ) : (
+            <div className="student-subject-list">
+              {subjects.map((subject) => (
+                <article className="student-subject-item" key={subject.subject_id}>
+                  <div className="student-subject-code">{subject.code}</div>
+                  <div className="student-subject-main">
+                    <strong>{subject.name}</strong>
+                    <span>{subject.semester_name} · {subject.academic_year} · Year {subject.study_year}</span>
+                  </div>
+                  <div className="student-subject-meta">
+                    <span>{subject.subject_type}</span>
+                    <small>{subject.credits} credits</small>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>
