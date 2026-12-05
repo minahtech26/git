@@ -115,6 +115,7 @@ export interface StudentProfileSummary {
   emergency_contact: string | null
   semester_name: string | null
   academic_year: string | null
+  study_year: number | null
 }
 
 export interface StudentEnrollment {
@@ -895,6 +896,10 @@ export interface Database {
       student_get_my_profile: {
         Args: {}
         Returns: StudentProfileSummary[]
+      }
+      student_get_my_study_year: {
+        Args: {}
+        Returns: number | null
       }
       student_list_my_subjects: {
         Args: {}

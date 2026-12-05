@@ -10,6 +10,7 @@ import {
   type StudentContactValues,
 } from '../../lib/studentProfileService'
 import type { StudentProfileSummary, StudentSubject } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 
 const contactSchema = z.object({
   mobile_number: z.string().trim().min(7, 'Enter a valid mobile number.').max(30, 'Mobile number is too long.').regex(/^[+]?[0-9\s().-]+$/, 'Use digits and standard phone punctuation.').refine((value) => value.replace(/\D/g, '').length >= 7, 'Enter at least seven digits.'),
@@ -139,6 +140,7 @@ export default function StudentProfilePage() {
             <div><dt>Department</dt><dd>{profile.department_name}</dd></div>
             <div><dt>Program and batch</dt><dd>{profile.program} · {profile.batch}</dd></div>
             <div><dt>Current semester</dt><dd>{profile.semester_name ?? 'No current enrollment'}</dd></div>
+            <div><dt>Year of study</dt><dd>{studyYearLabel(profile.study_year)}</dd></div>
             <div><dt>Academic year</dt><dd>{profile.academic_year ?? '—'}</dd></div>
             <div><dt>Admission date</dt><dd>{formatDate(profile.admission_date)}</dd></div>
             <div><dt>Student status</dt><dd>{statusLabels[profile.status]}</dd></div>

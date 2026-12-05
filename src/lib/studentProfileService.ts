@@ -57,11 +57,19 @@ function readableError(error: { code?: string }) {
 }
 
 export async function fetchMyStudentProfile(): Promise<StudentProfileSummary> {
-  const { data, error } = await getClient().rpc('student_get_my_profile')
-  if (error) throw new Error(readableError(error))
-  const rows = z.array(profileSchema).parse(data)
+  const client = getClient()
+  const [profileResult, studyYearResult] = await Promise.all([
+    client.rpc('student_get_my_profile'),
+    client.rpc('student_get_my_study_year'),
+  ])
+  if (profileResult.error) throw new Error(readableError(profileResult.error))
+  if (studyYearResult.error) throw new Error(readableError(studyYearResult.error))
+  const rows = z.array(profileSchema).parse(profileResult.data)
   if (!rows[0]) throw new Error('Your student profile is not available. Contact your department.')
-  return rows[0]
+  return {
+    ...rows[0],
+    study_year: z.number().int().min(1).max(4).nullable().parse(studyYearResult.data),
+  }
 }
 
 export async function fetchMyStudentSubjects(): Promise<StudentSubject[]> {
