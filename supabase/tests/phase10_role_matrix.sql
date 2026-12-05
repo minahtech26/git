@@ -39,9 +39,9 @@ insert into public.academic_years (id, name, starts_on, ends_on, is_current) val
   ('40000000-0000-0000-0000-000000000001', 'P10-2026-27', '2026-06-01', '2027-05-31', true)
 on conflict (id) do nothing;
 
-insert into public.semesters (id, department_id, academic_year_id, number, name, starts_on, ends_on, is_active) values
-  ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 1, 'P10 Semester 1', '2026-06-01', '2026-12-31', true),
-  ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 1, 'P10 Arts Semester 1', '2026-06-01', '2026-12-31', true)
+insert into public.semesters (id, department_id, academic_year_id, study_year, number, name, starts_on, ends_on, is_active) values
+  ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 1, 1, 'P10 Semester 1', '2026-06-01', '2026-12-31', true),
+  ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 1, 1, 'P10 Arts Semester 1', '2026-06-01', '2026-12-31', true)
 on conflict (id) do nothing;
 
 insert into public.students (

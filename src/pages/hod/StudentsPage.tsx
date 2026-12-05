@@ -17,6 +17,7 @@ import {
   updateStudent,
 } from '../../lib/academicService'
 import type { AcademicYear, HodStudentRow, Semester } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 import { useHodDepartment } from './HodLayout'
 
 const formSchema = z.object({
@@ -116,7 +117,7 @@ export default function StudentsPage() {
     return () => { active = false }
   }, [department.id, debouncedSearch, semesterNumber, academicYearId, status, pageIndex, reloadKey])
 
-  const activeSemesters = semesters.filter((semester) => semester.is_active)
+  const activeSemesters = semesters.filter((semester) => semester.is_active && semester.study_year !== null)
   const columns = useMemo(() => [
     column.accessor('full_name', {
       header: 'Student',
@@ -126,7 +127,12 @@ export default function StudentsPage() {
     column.accessor('admission_number', { header: 'Admission no.' }),
     column.accessor('semester_number', {
       header: 'Current enrollment',
-      cell: (info) => info.getValue() ? <span>Semester {info.getValue()} <span className="table-muted">· {info.row.original.academic_year ?? ''}</span></span> : <span className="table-muted">Not enrolled</span>,
+      cell: (info) => {
+        const semester = semesters.find((item) => item.id === info.row.original.semester_id)
+        return info.getValue()
+          ? <span>{studyYearLabel(semester?.study_year ?? null)} · Semester {info.getValue()} <span className="table-muted">· {info.row.original.academic_year ?? ''}</span></span>
+          : <span className="table-muted">Not enrolled</span>
+      },
     }),
     column.accessor('batch', { header: 'Batch' }),
     column.accessor('status', {
@@ -138,7 +144,7 @@ export default function StudentsPage() {
       header: 'Profile',
       cell: ({ row }) => <button className="row-action" type="button" disabled={loadingStudent} title="View or edit student profile" aria-label={`Edit ${row.original.full_name}`} onClick={() => void openStudent(row.original)}><Edit3 size={15} /></button>,
     }),
-  ], [loadingStudent])
+  ], [loadingStudent, semesters])
 
   function resetPage(update: () => void) {
     setPageIndex(0)
@@ -168,7 +174,7 @@ export default function StudentsPage() {
       <div className="privacy-note"><ShieldCheck size={16} /><span>Student private details are only loaded when opening a profile and are available only to authorized department staff.</span></div>
       {notice && <div className="inline-success" role="status"><GraduationCap size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
       {(error || filterError || editError) && <div className="page-error" role="alert"><div><strong>Student management issue</strong><span>{error || filterError || editError}</span></div><button className="button-secondary button-small" onClick={() => { setEditError(''); setReloadKey((key) => key + 1) }}>Retry</button></div>}
-      {!filtersLoading && !activeSemesters.length && <div className="page-error"><div><strong>Set up a semester before admitting students</strong><span>Create an academic year as an administrator, then add a department semester.</span></div><a className="button-secondary button-small" href="/hod/subjects">Manage semesters</a></div>}
+      {!filtersLoading && !activeSemesters.length && <div className="page-error"><div><strong>Set up a semester before admitting students</strong><span>Create or edit a department semester and assign it to a year of study first.</span></div><a className="button-secondary button-small" href="/hod/subjects">Manage semesters</a></div>}
       <div className="admin-card directory-card">
         <div className="directory-toolbar student-toolbar">
           <div className="directory-title"><h2>Student records</h2><span>{total.toLocaleString()} students</span></div>
@@ -189,7 +195,9 @@ export default function StudentsPage() {
       </div>
       {dialogOpen && <StudentDialog
         details={editing}
-        semesters={activeSemesters}
+        semesters={editing
+          ? [...activeSemesters, ...semesters.filter((semester) => semester.id === editing.semesterId && semester.study_year === null)]
+          : activeSemesters}
         onClose={() => { setDialogOpen(false); setEditing(null) }}
         onSaved={(message) => {
           setDialogOpen(false)
@@ -299,7 +307,7 @@ function StudentDialog({ details, semesters, onClose, onSaved }: {
           <Field label="Admission date" error={fieldError('admission_date')}><input type="date" {...register('admission_date')} /></Field>
           <Field label="Batch" error={fieldError('batch')}><input maxLength={40} placeholder="e.g. 2026–2030" {...register('batch')} /></Field>
           <Field label="Program / course" error={fieldError('program')}><input maxLength={120} {...register('program')} /></Field>
-          <Field label="Semester" error={fieldError('semester_id')}><select {...register('semester_id')}><option value="">Select a semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select></Field>
+          <Field label="Semester" error={fieldError('semester_id')}><select {...register('semester_id')}><option value="">Select a semester</option>{semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name} · {semester.starts_on.slice(0, 4)}</option>)}</select></Field>
           {details && <Field label="Student status" error={fieldError('status')}><select {...register('status')}><option value="active">Active</option><option value="graduated">Graduated</option><option value="suspended">Suspended</option><option value="withdrawn">Withdrawn</option></select></Field>}
         </div>
         <div className="dialog-actions">

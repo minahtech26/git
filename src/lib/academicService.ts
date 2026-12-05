@@ -234,7 +234,7 @@ export async function setCurrentAcademicYear(id: string, isCurrent: boolean) {
 export async function fetchDepartmentSemesters(departmentId: string): Promise<Semester[]> {
   const { data, error } = await getClient()
     .from('semesters')
-    .select('id, department_id, academic_year_id, number, name, starts_on, ends_on, is_active, created_at, updated_at')
+    .select('id, department_id, academic_year_id, study_year, number, name, starts_on, ends_on, is_active, created_at, updated_at')
     .eq('department_id', departmentId)
     .order('academic_year_id')
     .order('number')
@@ -242,11 +242,12 @@ export async function fetchDepartmentSemesters(departmentId: string): Promise<Se
   return data
 }
 
-export async function saveSemester(input: Pick<Semester, 'department_id' | 'academic_year_id' | 'number' | 'name' | 'starts_on' | 'ends_on'> & { id?: string }) {
+export async function saveSemester(input: Pick<Semester, 'department_id' | 'academic_year_id' | 'number' | 'name' | 'starts_on' | 'ends_on'> & { id?: string; study_year: number }) {
   const client = getClient()
   const values = {
     department_id: input.department_id,
     academic_year_id: input.academic_year_id,
+    study_year: input.study_year,
     number: input.number,
     name: input.name,
     starts_on: input.starts_on,

@@ -37,8 +37,6 @@ The staff Edge Function verifies the caller's Supabase JWT and active administra
 3. Assign each HOD to a department through the administrator staff/department workflows. The HOD workspace only loads the department assigned to the authenticated HOD.
 4. As the HOD, create department semesters and subjects, allocate active department staff, and admit students into an active semester. Student admissions send a Supabase Auth invitation; the student sets a password through the same `/set-password` flow as invited staff.
 
-The subject form displays the year of study derived from its semester number (semesters 1–2 are first year, 3–4 second year, and so on). This is derived rather than stored separately so a subject cannot have a year that conflicts with its assigned semester.
-
 Student profile contact details and date of birth are stored separately from directory-visible records and are only loaded when an authorized department user opens a profile. Moving a student to a new semester closes the active enrollment and creates a new history row. Completed historical enrollment rows cannot be reused or rewritten.
 
 ## Phase 4 staff attendance
@@ -126,6 +124,13 @@ The audit RPCs are administrator-only in PostgreSQL. React navigation and route 
 4. Staff continue to receive timetable slots through `/staff/classes` and today's schedule summaries.
 
 The schedule RPCs verify the HOD's department and subject/semester relationship. Database validation rejects invalid times, out-of-department records, overlapping semester slots, and double-booked rooms. Schedule changes are written to `audit_logs`.
+
+## Phase 13: program years and semester enrollment
+
+1. Apply `supabase/migrations/20261205210000_phase13_study_years.sql` after the Phase 12 migration.
+2. In `/hod/subjects`, create or edit each department semester and select its program year (1st–4th) separately from the academic calendar year and semester number.
+3. Assign existing semesters to the correct study year before creating subjects or admitting students into them. Legacy semesters are intentionally left unclassified by the migration rather than guessed.
+4. Select the same year-and-semester record when creating a subject and enrolling a student. Subjects and student enrollments share the semester ID, so a student only receives materials, assignments, and course records for their enrolled year/semester. The database rejects new subjects or enrollments in unclassified semesters and prevents changing a classified semester after it has subjects or students.
 
 ## Validation
 

@@ -72,6 +72,7 @@ export interface Semester {
   id: string
   department_id: string
   academic_year_id: string
+  study_year: number | null
   number: number
   name: string
   starts_on: string

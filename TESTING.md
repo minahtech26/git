@@ -78,3 +78,11 @@ npm run test:staging
 - Reject room double-booking at overlapping times.
 - Verify edit/delete operations cannot target a schedule outside the HOD's department.
 - Verify staff see only their assigned class schedules and students see only subjects from their enrollment history.
+
+## Phase 13 program-year checks
+
+- Assign semesters to each of the four study years and verify academic-calendar year remains a separate field.
+- Confirm the same semester number can exist for multiple study years in the same academic year.
+- Verify new subjects and student enrollments are rejected for semesters without an assigned study year.
+- Enroll a student in a specific year/semester, create subjects for that same semester, and verify the student sees only the associated course materials, assignments, and results.
+- Verify a semester's study year cannot be changed after subjects or enrollments have been recorded.

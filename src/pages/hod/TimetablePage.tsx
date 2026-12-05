@@ -14,6 +14,7 @@ import {
   saveDepartmentSchedule,
 } from '../../lib/timetableService'
 import type { DepartmentScheduleRow, Semester, Subject } from '../../types/database'
+import { studyYearLabel } from '../../utils/academic'
 import { useHodDepartment } from './HodLayout'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -119,14 +120,14 @@ export default function TimetablePage() {
     <section className="page-content admin-page-content">
       <div className="admin-page-heading">
         <div><div className="page-eyebrow">{department.code} · CLASS SCHEDULING</div><h1>Department timetable</h1><p>Create weekly subject slots and prevent timetable and room conflicts.</p></div>
-        <button className="button-primary heading-action" type="button" disabled={!subjects.some((subject) => subject.is_active) || !semesters.some((semester) => semester.is_active)} onClick={() => setEditing(null)}><CirclePlus size={16} /> Add timetable slot</button>
+        <button className="button-primary heading-action" type="button" disabled={!subjects.some((subject) => subject.is_active) || !semesters.some((semester) => semester.is_active && semester.study_year !== null)} onClick={() => setEditing(null)}><CirclePlus size={16} /> Add timetable slot</button>
       </div>
       {notice && <div className="inline-success" role="status"><CalendarDays size={15} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
       {error && <div className="page-error" role="alert"><div><strong>Timetable issue</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={13} /> Retry</button></div>}
       <div className="admin-card timetable-toolbar">
         <label className="form-field"><span>Semester</span><select value={semesterId} onChange={(event) => setSemesterId(event.target.value)}>
           <option value="">Select semester</option>
-          {semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}
+          {semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name}</option>)}
         </select></label>
         <button type="button" className="button-secondary" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={14} /> Refresh</button>
       </div>
@@ -158,7 +159,7 @@ export default function TimetablePage() {
       {editing !== undefined && <ScheduleDialog
         departmentId={department.id}
         schedule={editing}
-        semesters={semesters.filter((semester) => semester.is_active)}
+        semesters={semesters.filter((semester) => semester.is_active && semester.study_year !== null)}
         subjects={subjects.filter((subject) => subject.is_active)}
         defaultSemesterId={semesterId}
         onClose={() => setEditing(undefined)}
@@ -228,7 +229,7 @@ function ScheduleDialog({ departmentId, schedule, semesters, subjects, defaultSe
         <div className="form-grid">
           <label className="form-field"><span>Semester <b>*</b></span><select {...register('semester_id')}>
             <option value="">Select semester</option>
-            {semesters.map((semester) => <option key={semester.id} value={semester.id}>{semester.name}</option>)}
+            {semesters.map((semester) => <option key={semester.id} value={semester.id}>{studyYearLabel(semester.study_year)} · {semester.name}</option>)}
           </select>{errors.semester_id && <small className="field-error">{errors.semester_id.message}</small>}</label>
           <label className="form-field"><span>Subject <b>*</b></span><select {...register('subject_id')}>
             <option value="">Select subject</option>
