@@ -4,10 +4,11 @@ import {
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import {
-  Activity, Building2, CalendarCheck, GraduationCap, RefreshCw, Users,
+  Activity, Building2, CalendarCheck, CalendarDays, GraduationCap, RefreshCw, Users,
 } from 'lucide-react'
 import { fetchAdminDashboard } from '../../lib/adminService'
 import type { AdminDashboardSummary } from '../../types/database'
+import { useAuth } from '../../contexts/AuthContext'
 
 const attendanceColors = ['#22a06b', '#e05252', '#e3a323', '#5b7de4', '#a6b0c2']
 const attendanceNames: Record<string, string> = {
@@ -23,6 +24,7 @@ function displayDate(value: string) {
 }
 
 export default function AdminDashboard() {
+  const { profile } = useAuth()
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -53,12 +55,15 @@ export default function AdminDashboard() {
       <div className="admin-page-heading">
         <div>
           <div className="page-eyebrow">INSTITUTION OVERVIEW</div>
-          <h1>Good day, Administrator<span className="welcome-mark">.</span></h1>
+          <h1>Good day, {profile?.full_name.split(' ')[0] ?? 'Administrator'}<span className="welcome-mark">.</span></h1>
           <p>Institution-wide activity and academic operations at a glance.</p>
         </div>
-        <button className="button-secondary" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
-          <RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh data
-        </button>
+        <div className="dashboard-heading-actions">
+          <span className="date-chip"><CalendarDays size={15} /><span>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></span>
+          <button className="button-secondary" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
+            <RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh data
+          </button>
+        </div>
       </div>
 
       {error && <div className="page-error" role="alert"><div><strong>Dashboard unavailable</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
@@ -168,7 +173,7 @@ function StatCard({ label, value, icon: Icon, tint, loading }: {
   return (
     <article className="stat-card">
       <span className={`stat-icon ${tint}`}><Icon size={18} /></span>
-      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong>{(value ?? 0).toLocaleString()}</strong>}</div>
+      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong>{value === undefined ? '—' : value.toLocaleString()}</strong>}</div>
       <span className="stat-accent" />
     </article>
   )

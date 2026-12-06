@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, BookOpenCheck, CalendarCheck, ClipboardCheck, Users } from 'lucide-react'
+import { ArrowRight, BookOpenCheck, CalendarCheck, CalendarDays, ClipboardCheck, RefreshCw, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import { fetchAttendanceHistory, fetchStaffDashboard } from '../../lib/staffAttendanceService'
 import type { AttendanceHistoryRow, StaffDashboardSummary } from '../../types/database'
 import { useStaffWorkspace } from './StaffLayout'
@@ -22,6 +23,7 @@ function formatDate(value: string) {
 
 export default function StaffDashboard() {
   const { classes } = useStaffWorkspace()
+  const { profile } = useAuth()
   const [summary, setSummary] = useState<StaffDashboardSummary | null>(null)
   const [recent, setRecent] = useState<AttendanceHistoryRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -58,8 +60,11 @@ export default function StaffDashboard() {
   return (
     <section className="page-content admin-page-content">
       <div className="admin-page-heading">
-        <div><div className="page-eyebrow">TEACHING WORKSPACE</div><h1>Good day<span className="welcome-mark">.</span></h1><p>Your assigned classes and attendance activity.</p></div>
-        <button type="button" className="button-secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}><Activity size={15} className={loading ? 'spin-icon' : ''} /> Refresh data</button>
+        <div><div className="page-eyebrow">TEACHING WORKSPACE</div><h1>Good day, {profile?.full_name.split(' ')[0] ?? 'there'}<span className="welcome-mark">.</span></h1><p>Your assigned classes and attendance activity.</p></div>
+        <div className="dashboard-heading-actions">
+          <span className="date-chip"><CalendarDays size={15} /><span>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></span>
+          <button type="button" className="button-secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}><RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh data</button>
+        </div>
       </div>
       {error && <div className="page-error" role="alert"><div><strong>Staff overview unavailable</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
       <div className="stat-grid">
@@ -113,7 +118,7 @@ function Metric({ label, value, valueText, icon: Icon, tint, loading }: {
   return (
     <article className="stat-card">
       <span className={`stat-icon ${tint}`}><Icon size={18} /></span>
-      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong className={valueText ? 'stat-text-value' : ''}>{valueText ?? (value ?? 0).toLocaleString()}</strong>}</div>
+      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong className={valueText ? 'stat-text-value' : ''}>{valueText ?? (value === undefined ? '—' : value.toLocaleString())}</strong>}</div>
       <span className="stat-accent" />
     </article>
   )

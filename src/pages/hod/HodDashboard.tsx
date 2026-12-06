@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, BookOpenCheck, CalendarCheck, GraduationCap, RefreshCw, Users } from 'lucide-react'
+import { Activity, BookOpenCheck, CalendarCheck, CalendarDays, GraduationCap, RefreshCw, Users } from 'lucide-react'
 import { fetchHodDashboard } from '../../lib/academicService'
 import type { HodDashboardSummary } from '../../types/database'
 import { useHodDepartment } from './HodLayout'
@@ -26,7 +26,10 @@ export default function HodDashboard() {
     <section className="page-content admin-page-content">
       <div className="admin-page-heading">
         <div><div className="page-eyebrow">{department.code} · DEPARTMENT OVERVIEW</div><h1>{department.name}<span className="welcome-mark">.</span></h1><p>Department operations, academic structure, and attendance at a glance.</p></div>
-        <button className="button-secondary" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}><RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh data</button>
+        <div className="dashboard-heading-actions">
+          <span className="date-chip"><CalendarDays size={15} /><span>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></span>
+          <button className="button-secondary" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}><RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh data</button>
+        </div>
       </div>
       {error && <div className="page-error" role="alert"><div><strong>Department dashboard unavailable</strong><span>{error}</span></div><button className="button-secondary button-small" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></div>}
       <div className="stat-grid">
@@ -79,7 +82,7 @@ function MetricCard({ label, value, valueText, icon: Icon, tint, loading }: {
   return (
     <article className="stat-card">
       <span className={`stat-icon ${tint}`}><Icon size={18} /></span>
-      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong className={valueText ? 'stat-text-value' : ''}>{valueText ?? (value ?? 0).toLocaleString()}</strong>}</div>
+      <div className="stat-copy"><span>{label}</span>{loading ? <span className="stat-skeleton" /> : <strong className={valueText ? 'stat-text-value' : ''}>{valueText ?? (value === undefined ? '—' : value.toLocaleString())}</strong>}</div>
       <span className="stat-accent" />
     </article>
   )

@@ -1,15 +1,13 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Activity, ArrowRight, Bell, BookOpen, Building2, CalendarCheck, CalendarDays, ChartNoAxesCombined,
-  FileText, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Mail, Menu, ShieldCheck,
-  X,
+  ArrowRight, Bell, BookOpen, CalendarCheck, CalendarDays, ChartNoAxesCombined,
+  FileText, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Mail, ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from './contexts/AuthContext'
-import { NotificationBell } from './components/common/NotificationBell'
+import { WorkspaceShell, type WorkspaceNavigationItem } from './components/layout/WorkspaceShell'
 import { loginSchema, studentLoginSchema, type LoginValues, type StudentLoginValues } from './schemas/auth'
 import type { AppRole } from './types/database'
 import PasswordSetupPage from './pages/auth/PasswordSetupPage'
@@ -26,6 +24,7 @@ const StudentMaterialsPage = lazy(() => import('./pages/student/StudentMaterials
 const StudentNotificationsPage = lazy(() => import('./pages/student/StudentNotificationsPage'))
 const StudentProfilePage = lazy(() => import('./pages/student/StudentProfilePage'))
 const StudentTimetablePage = lazy(() => import('./pages/student/StudentTimetablePage'))
+const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'))
 
 const roleName: Record<AppRole, string> = {
   administrator: 'Administrator',
@@ -154,20 +153,19 @@ function UnauthorizedPage() {
 }
 
 const studentNavItems = [
-  { title: 'Overview', path: '/student', icon: LayoutDashboard, end: true },
-  { title: 'My profile', path: '/student/profile', icon: GraduationCap },
-  { title: 'My marks', path: '/student/marks', icon: ChartNoAxesCombined },
-  { title: 'Attendance', path: '/student/attendance', icon: CalendarCheck },
-  { title: 'My timetable', path: '/student/timetable', icon: CalendarDays },
-  { title: 'Assignments', path: '/student/assignments', icon: BookOpen },
-  { title: 'Study materials', path: '/student/materials', icon: FileText },
-  { title: 'Notifications', path: '/student/notifications', icon: Bell },
+  { label: 'Overview', path: '/student', icon: LayoutDashboard, end: true },
+  { label: 'My profile', path: '/student/profile', icon: GraduationCap },
+  { label: 'My marks', path: '/student/marks', icon: ChartNoAxesCombined },
+  { label: 'Attendance', path: '/student/attendance', icon: CalendarCheck },
+  { label: 'My timetable', path: '/student/timetable', icon: CalendarDays },
+  { label: 'Assignments', path: '/student/assignments', icon: BookOpen },
+  { label: 'Study materials', path: '/student/materials', icon: FileText },
+  { label: 'Notifications', path: '/student/notifications', icon: Bell },
 ]
 
 function RoleDashboard() {
   const { profile, signOut } = useAuth()
   const location = useLocation()
-  const [menuOpen, setMenuOpen] = useState(false)
   if (!profile) return <Navigate to="/unauthorized" replace />
   const pageTitles: Record<string, string> = {
     '/student/profile': 'My profile',
@@ -192,43 +190,20 @@ function RoleDashboard() {
             : null
 
   return (
-    <div className="workspace">
-      <AnimatePresence>
-        {menuOpen && <motion.button aria-label="Close navigation" className="sidebar-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenuOpen(false)} />}
-      </AnimatePresence>
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-brand"><span className="brand-mark"><GraduationCap size={21} /></span><div><strong>GIT<span className="brand-period">.</span></strong><small>INSTITUTE PORTAL</small></div><button className="icon-button mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={19} /></button></div>
-        <div className="nav-caption">WORKSPACE</div>
-        <nav className="side-nav" aria-label="Main navigation">
-          {studentNavItems.map(({ title, path, icon: Icon, end }) => (
-            <NavLink key={path} to={path} end={end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={() => setMenuOpen(false)}>
-              <Icon size={18} /><span>{title}</span>{location.pathname === path && <span className="nav-active-mark" />}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-bottom"><div className="sidebar-secure"><ShieldCheck size={16} /><span>Secure workspace</span></div><div className="sidebar-user"><span className="avatar">{profile.full_name.slice(0, 1).toUpperCase()}</span><div className="sidebar-user-copy"><strong>{profile.full_name}</strong><small>{roleName[profile.role]}</small></div><button className="icon-button" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut size={17} /></button></div></div>
-      </aside>
-      <main className="main-area" id="overview">
-        <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20} /></button><div className="breadcrumbs"><span>GIT Portal</span><span className="crumb-slash">/</span><strong>{currentPage}</strong></div><div className="topbar-right"><NotificationBell /><span className="status-pill"><span /> ACCOUNT ACTIVE</span><span className="avatar avatar-small">{profile.full_name.slice(0, 1).toUpperCase()}</span></div></header>
+    <WorkspaceShell
+      profile={profile}
+      roleTitle={roleName[profile.role]}
+      roleCaption="Student"
+      navigationLabel="Student workspace"
+      pageTitle={currentPage}
+      navigation={studentNavItems satisfies WorkspaceNavigationItem[]}
+      onSignOut={signOut}
+      profilePath="/student/profile"
+    >
         {!isOverview
           ? <section className="page-content"><Suspense fallback={<LoadingScreen />}>{studentPage}</Suspense></section>
-          : <section className="page-content">
-          <div className="welcome-row"><div><div className="page-eyebrow">{roleName[profile.role].toUpperCase()} WORKSPACE</div><h1>Welcome, {profile.full_name.split(' ')[0]}<span className="welcome-mark">.</span></h1><p>Your secure campus workspace is ready.</p></div><div className="date-chip"><Activity size={15} /><span>GLOBAL INSTITUTE OF TECHNOLOGY</span></div></div>
-          <div className="setup-banner"><span className="banner-icon"><Building2 size={20} /></span><div><strong>Your workspace is connected</strong><p>Role access is verified against your Supabase profile and enforced by database policies.</p></div><span className="banner-badge">PHASE 8</span></div>
-          <div className="section-title"><div><h2>Workspace modules</h2><p>Tools available to your account</p></div><span className="section-count">07 ACTIVE</span></div>
-          <div className="module-grid">
-            <article className="module-card module-card-active"><div className="module-icon blue"><LayoutDashboard size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Account overview</h3><p>View your authenticated identity and current access role.</p><span className="module-link">Available now <ArrowRight size={15} /></span></article>
-            <article className="module-card module-card-active"><div className="module-icon teal"><GraduationCap size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>My profile</h3><p>Review your academic identity and manage your contact details.</p><Link className="module-link" to="/student/profile">View my profile <ArrowRight size={15} /></Link></article>
-            <article className="module-card module-card-active"><div className="module-icon violet"><BookOpen size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Published marks</h3><p>Review results released for your enrolled subjects.</p><Link className="module-link" to="/student/marks">View my marks <ArrowRight size={15} /></Link></article>
-            <article className="module-card module-card-active"><div className="module-icon amber"><CalendarCheck size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Attendance</h3><p>Check class hours and subject attendance rates.</p><Link className="module-link" to="/student/attendance">View attendance <ArrowRight size={15} /></Link></article>
-            <article className="module-card module-card-active"><div className="module-icon teal"><BookOpen size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Assignments</h3><p>Track due dates and submit work to your class.</p><Link className="module-link" to="/student/assignments">View assignments <ArrowRight size={15} /></Link></article>
-            <article className="module-card module-card-active"><div className="module-icon blue"><FileText size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Study materials</h3><p>Download private notes shared by teaching staff.</p><Link className="module-link" to="/student/materials">Open materials <ArrowRight size={15} /></Link></article>
-            <article className="module-card module-card-active"><div className="module-icon violet"><Bell size={20} /></div><div className="module-meta"><span className="module-status"><i /> READY</span></div><h3>Notifications</h3><p>Stay informed about new materials, assignments, and results.</p><Link className="module-link" to="/student/notifications">Open notifications <ArrowRight size={15} /></Link></article>
-          </div>
-          <div className="footnote"><ShieldCheck size={15} /><span>Access is checked against your authenticated account. Institutional records appear only when provisioned in Supabase.</span></div>
-        </section>}
-      </main>
-    </div>
+          : <Suspense fallback={<LoadingScreen />}><StudentDashboard studentName={profile.full_name} /></Suspense>}
+    </WorkspaceShell>
   )
 }
 
