@@ -92,7 +92,7 @@ export default function StaffAttendancePage() {
             onClick={() => setStatuses((current) => ({ ...current, [row.original.student_id]: status }))}
             disabled={!editable || saving}
             aria-pressed={selectedStatus === status}
-          >{statusLabels[status]}</button>)}
+          >{selectedStatus === status && <Check size={12} aria-hidden="true" />}{statusLabels[status]}</button>)}
         </div>
       },
     }),

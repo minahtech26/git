@@ -390,15 +390,16 @@ a { color: inherit; }
 .attendance-class-count svg { color: #2563eb; }
 .attendance-student-name { color: #34425b; font-size: 10px; }
 .attendance-status-options { display: flex; flex-wrap: wrap; gap: 5px; }
-.attendance-status-button { min-height: 29px; padding: 5px 8px; border: 1px solid #dfe6f0; border-radius: 6px; color: #65748b; background: #fff; font-size: 9px; font-weight: 650; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
+.attendance-status-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 29px; padding: 5px 8px; border: 1px solid #dfe6f0; border-radius: 6px; color: #65748b; background: #fff; font-size: 9px; font-weight: 650; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
 .attendance-status-button:hover:not(:disabled) { border-color: #aab9cf; background: #f7f9fc; }
 .attendance-status-button:focus-visible { outline: 2px solid #8eaff1; outline-offset: 2px; }
 .attendance-status-button:disabled { cursor: not-allowed; opacity: .6; }
-.attendance-status-present.selected { border-color: #9bd5b2; color: #216943; background: #effaf3; }
-.attendance-status-absent.selected { border-color: #efaaaa; color: #a33232; background: #fff2f2; }
-.attendance-status-late.selected { border-color: #f0d091; color: #94620f; background: #fff9e9; }
-.attendance-status-od.selected { border-color: #a9c6ef; color: #315d99; background: #f1f6ff; }
-.attendance-status-leave.selected { border-color: #c9b8e9; color: #674a96; background: #f7f3ff; }
+.attendance-status-button:not(.selected) { color: #64748b; background: #fff; }
+.attendance-status-present.selected { border-color: #15803d; color: #fff; background: #15803d; }
+.attendance-status-absent.selected { border-color: #b91c1c; color: #fff; background: #b91c1c; }
+.attendance-status-late.selected { border-color: #d97706; color: #713f12; background: #fef3c7; }
+.attendance-status-od.selected { border-color: #1d4ed8; color: #fff; background: #1d4ed8; }
+.attendance-status-leave.selected { border-color: #6d28d9; color: #fff; background: #6d28d9; }
 .attendance-locked { margin: 13px 15px 0; }
 .attendance-submit-row { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid #edf0f5; }
 .attendance-submit-row > span { color: #8290a4; font-size: 9px; }
